@@ -10,10 +10,10 @@ namespace
 {
     // External calibration-board channels, published by the raccoon-calib-bridge
     // (../calibration-board/host); they are entries of the channel table.
-    constexpr auto kCalibOdomPosX = raccoon::channels::hardware::calib_board::odom::state::POS_X;       // cm
-    constexpr auto kCalibOdomPosY = raccoon::channels::hardware::calib_board::odom::state::POS_Y;       // cm
-    constexpr auto kCalibOdomHeading = raccoon::channels::hardware::calib_board::odom::state::HEADING;  // deg
-    constexpr auto kCalibStatusBoard = raccoon::channels::hardware::calib_board::state::BOARD;          // "connected"/...
+    constexpr auto kCalibOdomPosX = raccoon::channels::calib_board::odom::state::POS_X;       // cm
+    constexpr auto kCalibOdomPosY = raccoon::channels::calib_board::odom::state::POS_Y;       // cm
+    constexpr auto kCalibOdomHeading = raccoon::channels::calib_board::odom::state::HEADING;  // deg
+    constexpr auto kCalibStatusBoard = raccoon::channels::calib_board::state::BOARD;          // "connected"/...
 
     constexpr float kCmToMeters = 0.01f;
     constexpr float kDegToRad = 0.017453292519943295f; // M_PI / 180

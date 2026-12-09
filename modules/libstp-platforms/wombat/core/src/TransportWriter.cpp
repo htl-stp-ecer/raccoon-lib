@@ -185,7 +185,7 @@ void TransportWriter::resetOdometry()
 void TransportWriter::resetCalibOdometry()
 {
     // Command of the calibration-board bridge; the channel is in the table.
-    static constexpr auto kCalibOdomResetCmd = raccoon::channels::hardware::calib_board::odom::cmd::RESET;
+    static constexpr auto kCalibOdomResetCmd = raccoon::channels::calib_board::odom::cmd::RESET;
     raccoon::scalar_i32_t msg{};
     msg.timestamp = currentTimestampUsec();
     msg.value = 1;

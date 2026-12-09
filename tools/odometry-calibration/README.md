@@ -14,7 +14,7 @@ STM32 + PAA + ICM-IMU, am Roboter montiert) liefert die genaue Referenz.
 
 - **Pi:** `pi@192.168.178.150` (Port 8421). SSH-Key vorhanden.
 - **Services müssen laufen** (laufen normalerweise per systemd, `enabled`):
-  - `raccoon-calib-bridge` — liest `/dev/ttyACM0`, publiziert `hardware/calib_board/*`
+  - `raccoon-calib-bridge` — liest `/dev/ttyACM0`, publiziert `calib_board/*`
   - `stm32_data_reader` — interne Odometry/Motoren über SPI, publiziert `hardware/odometry/*`
   ```bash
   ssh pi@192.168.178.150 'systemctl is-active raccoon-calib-bridge stm32_data_reader'
@@ -66,9 +66,9 @@ Wichtige Channels:
 
 | Channel | Einheit | Bedeutung |
 |---|---|---|
-| `hardware/calib_board/odom/state/pos_x` / `pos_y` / `heading` | cm / cm / deg | **Ground Truth** (PAA + IMU fusioniert) |
-| `hardware/calib_board/state/board`, `state/paa` | string | `connected` |
-| `hardware/calib_board/paa/state/cal_valid`, `paa/state/squal` | int | Kal. gültig (1), Oberflächenqualität (0..169) |
+| `calib_board/odom/state/pos_x` / `pos_y` / `heading` | cm / cm / deg | **Ground Truth** (PAA + IMU fusioniert) |
+| `calib_board/state/board`, `state/paa` | string | `connected` |
+| `calib_board/paa/state/cal_valid`, `paa/state/squal` | int | Kal. gültig (1), Oberflächenqualität (0..169) |
 | `hardware/odometry/state/pos_x` / `pos_y` / `heading` | m / m / rad | **interne** STM32-Dead-Reckoning (die kaputte) |
 | `hardware/odometry/state/vx` / `vy` / `wz` | m/s, rad/s | interne Geschwindigkeiten |
 

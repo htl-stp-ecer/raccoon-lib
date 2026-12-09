@@ -23,7 +23,7 @@ from rring import Ring
 from raccoon_transport import channels
 from raccoon_transport.types.raccoon import scalar_f_t
 
-calib = channels.hardware.calib_board
+calib = channels.calib_board
 odometry = channels.hardware.odometry.state
 
 CHANNELS = {

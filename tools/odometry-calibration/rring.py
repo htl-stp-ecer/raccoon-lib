@@ -37,7 +37,7 @@ if __name__ == "__main__":
     from raccoon_transport import channels
     from raccoon_transport.types.raccoon import scalar_f_t, scalar_i32_t, string_t
 
-    calib = channels.hardware.calib_board
+    calib = channels.calib_board
     odometry = channels.hardware.odometry.state
     SPECS = [
         (calib.state.BOARD, string_t),
