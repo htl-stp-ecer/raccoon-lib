@@ -2,9 +2,11 @@ from __future__ import annotations
 
 from types import SimpleNamespace
 
+from raccoon.class_name_logger import ClassNameLogger
 
-class SimRobot(SimpleNamespace):
-    """Stand-in for GenericRobot: attributes plus the service registry."""
+
+class SimRobot(SimpleNamespace, ClassNameLogger):
+    """Stand-in for GenericRobot: attributes, the logger methods and the service registry."""
 
     def get_service(self, cls):
         services = self.__dict__.setdefault("_services", {})
