@@ -199,9 +199,7 @@ def prepare_site(site: Path, sim_wheel: Path, mode: str, packages: list[str]) ->
 # auto-tune simulator tests (--sim-tests; they take minutes, and under qemu-user far too long).
 PYTEST_COMMON = ["-m", "pytest", "-p", "no:cacheprovider", "-o", "asyncio_default_fixture_loop_scope=function", "-W", "ignore::pytest.PytestAssertRewriteWarning", "-ra"]
 PYTEST_FAST = [
-    ["tests/python", "--ignore=tests/python/sim", "--ignore=tests/python/test_input_validation.py",
-     "--ignore=tests/python/test_resource_conflicts.py", "--ignore=tests/python/test_watchdog.py",
-     "--ignore=tests/python/test_stubs.py", "--ignore=tests/python/testing/test_plugin_end_to_end.py"],
+    ["tests/python", "--ignore=tests/python/sim"],
 ]
 PYTEST_SIM = [
     ["tests/python/sim", "--ignore=tests/python/sim/test_auto_tune.py", "--reruns", "1", "--reruns-delay", "2"],
@@ -209,11 +207,13 @@ PYTEST_SIM = [
 ]
 
 
-def run_python_tests(test_wheel: Path, mode: str, runs: list[list[str]]) -> None:
-    """pytest on the test wheel (cross: with the aarch64 Python under qemu-user)."""
+def run_python_tests(test_wheel: Path, stub_wheel: Path, mode: str, runs: list[list[str]]) -> None:
+    """pytest on the test wheel plus the type stubs (cross: with the aarch64 Python under qemu-user)."""
     site = Path("/tmp/test-site")
     prepare_site(site, test_wheel, mode, ["pytest", "pytest-asyncio", "pytest-rerunfailures", "iniconfig",
                                            "pluggy", "packaging", "pygments"])
+    with zipfile.ZipFile(stub_wheel) as archive:  # tests/python/test_stubs.py checks them
+        archive.extractall(site)
     failed = []
     for arguments in runs:
         print(f"--- pytest {' '.join(arguments)} ---", flush=True)
@@ -309,9 +309,9 @@ def run_in_container(version: str, owner: str, test: bool, python_tests: bool, s
         if test:
             run_cpp_tests(cache, mode)
         if python_tests:
-            run_python_tests(test_wheel, mode, PYTEST_FAST)
+            run_python_tests(test_wheel, stubs, mode, PYTEST_FAST)
         if sim_tests:
-            run_python_tests(test_wheel, mode, PYTEST_SIM)
+            run_python_tests(test_wheel, stubs, mode, PYTEST_SIM)
 
 
 # ── on the host ──────────────────────────────────────────────────────────

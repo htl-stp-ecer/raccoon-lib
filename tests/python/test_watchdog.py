@@ -23,11 +23,10 @@ requires_libstp = pytest.mark.skipif(
 
 def _make_robot():
     robot = MagicMock()
-    # Strip any auto-generated attributes the managers would otherwise collide with
+    # A MagicMock invents every attribute, so the get-or-create managers would find a mock
+    # instead of creating a real one.
     for attr in ("_resource_manager", "_background_manager", "_watchdog_manager"):
-        if hasattr(robot, attr):
-            with contextlib.suppress(KeyError):
-                del robot.__dict__[attr]
+        setattr(robot, attr, None)
     return robot
 
 

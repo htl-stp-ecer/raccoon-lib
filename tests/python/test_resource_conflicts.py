@@ -86,7 +86,10 @@ def _make_step_classes():
 
 def _make_robot():
     robot = MagicMock()
-    del robot._resource_manager
+    # A MagicMock invents every attribute, so the get-or-create managers would find a mock
+    # instead of creating a real one.
+    robot._resource_manager = None
+    robot._background_manager = None
     return robot
 
 

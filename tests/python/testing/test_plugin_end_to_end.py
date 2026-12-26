@@ -88,8 +88,7 @@ definitions:
 
 ROBOT_PY = '''\
 """Synthetic robot module — mimics what the toolchain generates."""
-from types import SimpleNamespace
-
+from raccoon.class_name_logger import ClassNameLogger
 from raccoon.hal import IMU, Motor
 from raccoon.hal import platform as _platform
 from raccoon.kinematics_differential import DifferentialKinematics
@@ -103,7 +102,7 @@ class _Defs:
     imu = IMU()
 
 
-class Robot:
+class Robot(ClassNameLogger):
     defs = _Defs()
     kinematics = DifferentialKinematics(
         left_motor=defs.left,
@@ -124,9 +123,19 @@ class Robot:
     motion_pid_config.linear = AxisConstraints(0.8, 1.5, 1.5)
     motion_pid_config.lateral = AxisConstraints(0.5, 1.0, 1.0)
     motion_pid_config.angular = AxisConstraints(6.0, 12.0, 12.0)
+    motion_pid_config.distance_tolerance_m = 0.005  # as in the project template
 
     width_cm = 18.0
     length_cm = 18.0
+
+    def __init__(self):
+        self._services = {}
+
+    def get_service(self, cls):
+        """The service registry of GenericRobot, which the motion steps use."""
+        if cls not in self._services:
+            self._services[cls] = cls(self)
+        return self._services[cls]
 '''
 
 
@@ -190,12 +199,8 @@ def test_plugin_runs_in_synthetic_project(tmp_path: Path) -> None:
             sys.executable,
             "-m",
             "pytest",
-            # Force-load the plugin by module path. When the wheel ships
-            # the pytest11 entry point this is redundant, but it keeps
-            # the test working on a raccoon install that predates the
-            # entry point being registered.
-            "-p",
-            "raccoon.testing.pytest_plugin",
+            # No "-p raccoon.testing.pytest_plugin": the wheel registers the plugin
+            # as a pytest11 entry point, and pytest refuses to load it twice.
             "-p",
             "no:cacheprovider",
             "-o",

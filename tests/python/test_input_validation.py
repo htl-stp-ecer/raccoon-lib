@@ -98,8 +98,10 @@ class TestOnBlackValidation:
     def test_motor_instead_of_sensor(self):
         from raccoon.step.condition import on_black
 
+        # Not _make_motor(): a MagicMock has every attribute, also probabilityOfBlack.
+        motor = SimpleNamespace(port=0, get_position=lambda: 0)
         with pytest.raises(TypeError, match="IRSensor"):
-            on_black(_make_motor())
+            on_black(motor)
 
     def test_threshold_out_of_range(self):
         from raccoon.step.condition import on_black
@@ -332,10 +334,18 @@ class TestConditionCompositionValidation:
     def test_chained_valid(self):
         from raccoon.step.condition import after_cm, after_seconds
 
-        # a > b > c
-        after_seconds(1) > after_cm(10) > after_seconds(2)
+        # (a > b) > c, or a + b + c
+        (after_seconds(1) > after_cm(10)) > after_seconds(2)
+        after_seconds(1) + after_cm(10) + after_seconds(2)
         # a | b & c
         after_seconds(1) | (after_cm(10) & after_seconds(5))
+
+    def test_unparenthesized_chain_is_rejected(self):
+        """Python reads a > b > c as (a > b) and (b > c), which would drop a condition."""
+        from raccoon.step.condition import after_cm, after_seconds
+
+        with pytest.raises(TypeError, match="parentheses"):
+            after_seconds(1) > after_cm(10) > after_seconds(2)
 
 
 # ===========================================================================
@@ -496,11 +506,11 @@ class TestWallAlignValidation:
         with pytest.raises(ValueError, match="speed"):
             WallAlignForward(speed=0)
 
-    def test_speed_negative(self):
+    def test_speed_sign_is_ignored(self):
+        """The class sets the direction, so only the magnitude of speed counts."""
         from raccoon.step.motion.wall_align import WallAlignBackward
 
-        with pytest.raises(ValueError, match="speed"):
-            WallAlignBackward(speed=-1.0)
+        assert WallAlignBackward(speed=-1.0).speed == 1.0
 
     def test_accel_threshold_zero(self):
         from raccoon.step.motion.wall_align import WallAlignForward
@@ -536,7 +546,7 @@ class TestWallAlignValidation:
 
         for cls in (WallAlignForward, WallAlignBackward, WallAlignStrafeLeft, WallAlignStrafeRight):
             with pytest.raises(ValueError, match="speed"):
-                cls(speed=-1)
+                cls(speed=0)
 
 
 # ===========================================================================
@@ -796,6 +806,13 @@ class TestDoWhileActiveValidation:
 
 @requires_libstp
 class TestWaitForCheckpointValidation:
+    @pytest.fixture(autouse=True)
+    def _no_transport(self, monkeypatch):
+        """A UIStep opens the transport when it is built, which the mock bundle does not have."""
+        import raccoon.ui.step
+
+        monkeypatch.setattr(raccoon.ui.step, "get_transport", object)
+
     def test_valid(self):
         from raccoon.step.timing.wait_for_checkpoint import WaitForCheckpoint
 
@@ -895,7 +912,8 @@ class TestCompositeValidation:
 
 
 # ===========================================================================
-# Builder validation tests — construction-time checks on setter methods
+# Builder validation tests — a builder only collects arguments; the checks run
+# when resolve() constructs the step (seq/parallel do that for their children)
 # ===========================================================================
 
 
@@ -904,64 +922,64 @@ class TestDriveBuilderValidation:
     def test_until_wrong_type(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(TypeError, match="StopCondition"):
-            b.until("stop when black")
+            b.until("stop when black").resolve()
 
     def test_until_int(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(TypeError, match="StopCondition"):
-            b.until(42)
+            b.until(42).resolve()
 
     def test_speed_too_high(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(ValueError, match="speed"):
-            b.speed(5.0)
+            b.speed(5.0).resolve()
 
     def test_speed_zero(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(ValueError, match="speed"):
-            b.speed(0.0)
+            b.speed(0.0).resolve()
 
     def test_speed_string(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(TypeError, match="speed"):
-            b.speed("fast")
+            b.speed("fast").resolve()
 
     def test_cm_negative(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(ValueError, match="cm"):
-            b.cm(-5)
+            b.cm(-5).resolve()
 
     def test_cm_zero(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(ValueError, match="cm"):
-            b.cm(0)
+            b.cm(0).resolve()
 
     def test_cm_string(self):
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         with pytest.raises(TypeError, match="cm"):
-            b.cm("twenty")
+            b.cm("twenty").resolve()
 
     def test_valid_chaining(self):
         from raccoon.step.condition import after_seconds
         from raccoon.step.motion.drive_dsl import DriveForwardBuilder
 
-        b = DriveForwardBuilder()
+        b = DriveForwardBuilder().cm(25)
         result = b.speed(0.5).until(after_seconds(5))
         assert result is b
 
@@ -980,13 +998,12 @@ class TestDriveBuilderValidation:
             StrafeLeftBuilder,
             StrafeRightBuilder,
         ):
-            b = cls()
             with pytest.raises(TypeError, match="StopCondition"):
-                b.until("bad")
+                cls().cm(25).until("bad").resolve()
             with pytest.raises(ValueError, match="speed"):
-                b.speed(2.0)
+                cls().cm(25).speed(2.0).resolve()
             with pytest.raises(ValueError, match="cm"):
-                b.cm(-1)
+                cls().cm(-1).resolve()
 
 
 @requires_libstp
@@ -994,49 +1011,48 @@ class TestTurnBuilderValidation:
     def test_until_wrong_type(self):
         from raccoon.step.motion.turn_dsl import TurnLeftBuilder
 
-        b = TurnLeftBuilder()
+        b = TurnLeftBuilder().degrees(90)
         with pytest.raises(TypeError, match="StopCondition"):
-            b.until("stop")
+            b.until("stop").resolve()
 
     def test_degrees_negative(self):
         from raccoon.step.motion.turn_dsl import TurnLeftBuilder
 
-        b = TurnLeftBuilder()
+        b = TurnLeftBuilder().degrees(90)
         with pytest.raises(ValueError, match="degrees"):
-            b.degrees(-90)
+            b.degrees(-90).resolve()
 
     def test_degrees_zero(self):
         from raccoon.step.motion.turn_dsl import TurnLeftBuilder
 
-        b = TurnLeftBuilder()
+        b = TurnLeftBuilder().degrees(90)
         with pytest.raises(ValueError, match="degrees"):
-            b.degrees(0)
+            b.degrees(0).resolve()
 
     def test_degrees_string(self):
         from raccoon.step.motion.turn_dsl import TurnLeftBuilder
 
-        b = TurnLeftBuilder()
+        b = TurnLeftBuilder().degrees(90)
         with pytest.raises(TypeError, match="degrees"):
-            b.degrees("ninety")
+            b.degrees("ninety").resolve()
 
     def test_speed_out_of_range(self):
         from raccoon.step.motion.turn_dsl import TurnRightBuilder
 
-        b = TurnRightBuilder()
+        b = TurnRightBuilder().degrees(90)
         with pytest.raises(ValueError, match="speed"):
-            b.speed(1.5)
+            b.speed(1.5).resolve()
 
     def test_all_turn_builders(self):
         from raccoon.step.motion.turn_dsl import TurnLeftBuilder, TurnRightBuilder
 
         for cls in (TurnLeftBuilder, TurnRightBuilder):
-            b = cls()
             with pytest.raises(TypeError, match="StopCondition"):
-                b.until(42)
+                cls().degrees(90).until(42).resolve()
             with pytest.raises(ValueError, match="speed"):
-                b.speed(0.0)
+                cls().degrees(90).speed(0.0).resolve()
             with pytest.raises(ValueError, match="degrees"):
-                b.degrees(-1)
+                cls().degrees(-1).resolve()
 
 
 # ===========================================================================
@@ -1047,16 +1063,16 @@ class TestTurnBuilderValidation:
 @requires_libstp
 class TestDslFactoryValidation:
     def test_drive_forward_builder_until_checked(self):
-        """drive_forward().until('bad') raises at the builder setter."""
+        """drive_forward().until('bad') raises when the step is built."""
         from raccoon.step.motion.drive_dsl import drive_forward
 
         b = drive_forward(cm=25)
         with pytest.raises(TypeError, match="StopCondition"):
-            b.until("stop")
+            b.until("stop").resolve()
 
     def test_turn_left_builder_speed_checked(self):
         from raccoon.step.motion.turn_dsl import turn_left
 
         b = turn_left(degrees=90)
         with pytest.raises(ValueError, match="speed"):
-            b.speed(3.0)
+            b.speed(3.0).resolve()
