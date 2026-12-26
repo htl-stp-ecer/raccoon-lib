@@ -7,7 +7,7 @@
 
 using namespace libstp::drive;
 
-Drive::Drive(std::unique_ptr<kinematics::IKinematics> kinematics,
+Drive::Drive(std::shared_ptr<kinematics::IKinematics> kinematics,
              const ChassisVelocityControlConfig& vel_config,
              hal::imu::IIMU& imu)
     : kinematics_(std::move(kinematics)),

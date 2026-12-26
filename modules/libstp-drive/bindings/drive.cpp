@@ -26,14 +26,14 @@ void init_drive(const py::module& m)
         .def_readwrite("wz", &libstp::drive::ChassisVelocityControlConfig::wz);
 
     py::class_<libstp::drive::Drive>(m, "Drive")
-        // Python hands in an existing kinematics instance; the C++ Drive stores ownership.
-        .def(py::init([](libstp::kinematics::IKinematics* kinematics,
+        // Python hands in an existing kinematics instance, which it keeps using: ownership is shared.
+        // keep_alive<1, 2> also keeps the Python wrapper, and with it the motors it references.
+        .def(py::init([](std::shared_ptr<libstp::kinematics::IKinematics> kinematics,
                          const libstp::drive::ChassisVelocityControlConfig& vel_config,
                          libstp::hal::imu::IMU& imu)
         {
             return std::make_unique<libstp::drive::Drive>(
-                std::unique_ptr<libstp::kinematics::IKinematics>(kinematics),
-                vel_config, imu);
+                std::move(kinematics), vel_config, imu);
         }), py::arg("kinematics"), py::arg("vel_config"),
             py::arg("imu"),
             py::keep_alive<1, 2>(), py::keep_alive<1, 4>())

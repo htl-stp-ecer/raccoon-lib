@@ -34,7 +34,8 @@ PYBIND11_MODULE(kinematics_mecanum, m)
              py::arg("track_width"),
              py::arg("wheel_radius"),
              py::arg("velocity_command_gain") = libstp::foundation::VelocityCommandGain{},
-             py::keep_alive<1, 2>())
+             py::keep_alive<1, 2>(), py::keep_alive<1, 3>(),
+             py::keep_alive<1, 4>(), py::keep_alive<1, 5>())
         .def("wheel_count", &libstp::kinematics::mecanum::MecanumKinematics::wheelCount)
         .def("apply_command", &libstp::kinematics::mecanum::MecanumKinematics::applyCommand,
              py::arg("cmd"), py::arg("dt"))

@@ -36,11 +36,11 @@ namespace libstp::drive
     {
     public:
         /**
-         * @param kinematics Owned drivetrain kinematics implementation.
+         * @param kinematics Drivetrain kinematics implementation, shared with the caller.
          * @param vel_config Initial per-axis velocity-controller gains.
          * @param imu IMU used for yaw-rate feedback.
          */
-        Drive(std::unique_ptr<kinematics::IKinematics> kinematics,
+        Drive(std::shared_ptr<kinematics::IKinematics> kinematics,
               const ChassisVelocityControlConfig& vel_config,
               hal::imu::IIMU& imu);
 
@@ -69,7 +69,7 @@ namespace libstp::drive
         /** Clear integrator and derivative history in all three velocity controllers. */
         void resetVelocityControllers();
 
-        /** Access the owned kinematics implementation for advanced integration. */
+        /** Access the kinematics implementation for advanced integration. */
         [[nodiscard]] kinematics::IKinematics& getKinematics() { return *kinematics_; }
         [[nodiscard]] const kinematics::IKinematics& getKinematics() const { return *kinematics_; }
 
@@ -91,7 +91,7 @@ namespace libstp::drive
     private:
         void initControllers();
 
-        std::unique_ptr<kinematics::IKinematics> kinematics_;
+        std::shared_ptr<kinematics::IKinematics> kinematics_;
 
         foundation::ChassisVelocity desired_{};
 

@@ -7,6 +7,9 @@ exercise belongs in the integration suite under ``tests/python/sim/``.
 
 from __future__ import annotations
 
+import subprocess
+import sys
+
 import pytest
 
 
@@ -73,3 +76,35 @@ def test_chassis_velocity_control_config_axis_independence() -> None:
 
     assert cfg.vx.pid.kp == pytest.approx(3.0)
     assert cfg.wz.pid.kp == pytest.approx(5.0)
+
+
+# A use-after-free ends the interpreter, so this runs in its own process.
+_KINEMATICS_OUTLIVES_DRIVE = """
+import gc
+from raccoon.drive import ChassisVelocityControlConfig, Drive
+from raccoon.hal import IMU, Motor
+from raccoon.kinematics_differential import DifferentialKinematics
+
+for _ in range(5):
+    left, right, imu = Motor(0, False), Motor(1, False), IMU()
+    kinematics = DifferentialKinematics(left, right, 0.15, 0.03)
+    drive = Drive(kinematics, ChassisVelocityControlConfig(), imu)
+    del drive
+    gc.collect()
+    assert abs(kinematics.get_wheel_radius() - 0.03) < 1e-9
+    del kinematics
+    gc.collect()
+print("ALIVE", flush=True)
+"""
+
+
+def test_kinematics_stays_usable_after_drive_is_freed():
+    """Drive shares the kinematics object with Python and must not delete it."""
+    proc = subprocess.run(
+        [sys.executable, "-c", _KINEMATICS_OUTLIVES_DRIVE],
+        capture_output=True,
+        text=True,
+        timeout=30,
+        check=False,
+    )
+    assert "ALIVE" in proc.stdout, f"exit={proc.returncode}\n{proc.stderr}"
